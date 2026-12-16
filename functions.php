@@ -238,3 +238,23 @@ function gpap_maintenance_purge_cache(): void {
 
 add_action('add_option_gpap_maintenance_mode', 'gpap_maintenance_purge_cache');
 add_action('update_option_gpap_maintenance_mode', 'gpap_maintenance_purge_cache');
+
+add_filter('cloudflare_purge_by_url', 'gpap_purge_custom_urls');
+
+function gpap_purge_custom_urls(array $urls): array {
+    $options = get_site_option('rt_wp_nginx_helper_options', []);
+    $paths = preg_split('/\R/', $options['purge_url'] ?? '', -1, PREG_SPLIT_NO_EMPTY);
+    $paths = array_filter(array_map('trim', $paths), fn($path) => $path && !str_contains($path, '*'));
+
+    return array_merge($urls, array_values(array_map('home_url', $paths)));
+}
+
+add_action('load-settings_page_nginx', fn() => add_filter('esc_html', 'gpap_purge_field_note', 10, 2));
+
+function gpap_purge_field_note(string $safe_text, string $text): string {
+    if ($text !== "'*' will only work with redis cache server.") {
+        return $safe_text;
+    }
+
+    return $safe_text . '<br>' . esc_html__('These pages are also cleared from Cloudflare when a post is published or updated, except lines with a *.', 'planet4-child-theme-australiapacific');
+}
